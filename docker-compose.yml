@@ -1,0 +1,59 @@
+# version: '3.8'
+
+services:
+  # --- TTS Engine ---
+  backend:
+    build:
+      context: . 
+      dockerfile: Dockerfile.backend 
+    container_name: pocket-tts-backend
+    ports:
+      - "8000:8000"
+    volumes:
+      - ./models:/app/models 
+      - ./data:/app/data 
+    environment:
+      - CUDA_VISIBLE_DEVICES="" # Set to empty string to use CPU. Remove line to use GPU.
+      - PYTHONUNBUFFERED=1
+    # deploy:
+    #   resources:
+    #     reservations:
+    #       devices:
+    #         - driver: nvidia
+    #           count: 1
+    #           capabilities: [gpu]      
+    restart: unless-stopped
+    networks:
+      - tts-network
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8000/health"]
+      interval: 30s   # How often to run the check
+      timeout: 10s    # How long to wait before considering the check failed
+      retries: 3      # Number of retries before marking unhealthy
+      start_period: 40s # Time to wait for the first healthcheck (allows model loading time)
+
+
+  # --- Frontend Service ---
+  frontend:
+    container_name: tts-ui
+    build:
+      context: .
+      dockerfile: Dockerfile.frontend
+    ports:
+      - "8501:8501"
+    extra_hosts:
+      - "host.docker.internal:host-gateway"  
+    volumes:
+      - .:/app
+    environment:
+      - STREAMLIT_SERVER_MAX_UPLOAD_SIZE=500MB
+    # Pass the URL of your backend to the frontend via Streamlit config or hardcode in app.py
+    depends_on:
+      backend:
+        condition: service_healthy      
+    networks:
+      - tts-network
+
+networks:
+  tts-network:
+    driver: bridge

@@ -1,0 +1,7 @@
+fastapi[standard]
+uvicorn[standard]
+pocket-tts
+scipy
+pydantic
+python-multipart
+python-socketio[asyncio-client] # Usually not needed for simple HTTP streaming
